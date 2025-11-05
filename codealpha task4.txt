@@ -1,0 +1,591 @@
+#include <iostream>
+#include <string>
+#include <vector>
+#include <ctime>
+#include <iomanip>
+#include <limits>
+
+using namespace std;
+
+// Transaction class
+class Transaction {
+private:
+    string transactionID;
+    string type;  // DEPOSIT, WITHDRAWAL, TRANSFER_IN, TRANSFER_OUT
+    double amount;
+    double balanceAfter;
+    string date;
+    string description;
+
+public:
+    Transaction(string id, string t, double amt, double balance, string desc) {
+        transactionID = id;
+        type = t;
+        amount = amt;
+        balanceAfter = balance;
+        description = desc;
+        
+        // Get current date and time
+        time_t now = time(0);
+        char* dt = ctime(&now);
+        date = string(dt);
+        date.pop_back(); // Remove newline
+    }
+    
+    void display() const {
+        cout << "  Transaction ID: " << transactionID << endl;
+        cout << "  Type: " << type << endl;
+        cout << "  Amount: $" << fixed << setprecision(2) << amount << endl;
+        cout << "  Balance After: $" << fixed << setprecision(2) << balanceAfter << endl;
+        cout << "  Date: " << date << endl;
+        cout << "  Description: " << description << endl;
+    }
+    
+    string getType() const { return type; }
+    double getAmount() const { return amount; }
+    string getDate() const { return date; }
+};
+
+// Account class
+class Account {
+private:
+    string accountNumber;
+    string accountType;  // SAVINGS or CHECKING
+    double balance;
+    vector<Transaction> transactionHistory;
+    static int accountCounter;
+
+public:
+    Account(string type) {
+        accountCounter++;
+        accountNumber = "ACC" + to_string(1000 + accountCounter);
+        accountType = type;
+        balance = 0.0;
+    }
+    
+    string getAccountNumber() const { return accountNumber; }
+    string getAccountType() const { return accountType; }
+    double getBalance() const { return balance; }
+    
+    bool deposit(double amount) {
+        if (amount <= 0) {
+            cout << "\n[ERROR] Invalid deposit amount!" << endl;
+            return false;
+        }
+        
+        balance += amount;
+        
+        // Create transaction record
+        string transID = "TXN" + to_string(transactionHistory.size() + 1);
+        Transaction txn(transID, "DEPOSIT", amount, balance, "Cash deposit");
+        transactionHistory.push_back(txn);
+        
+        cout << "\n[SUCCESS] $" << fixed << setprecision(2) << amount << " deposited successfully!" << endl;
+        cout << "New Balance: $" << fixed << setprecision(2) << balance << endl;
+        return true;
+    }
+    
+    bool withdraw(double amount) {
+        if (amount <= 0) {
+            cout << "\n[ERROR] Invalid withdrawal amount!" << endl;
+            return false;
+        }
+        
+        if (amount > balance) {
+            cout << "\n[ERROR] Insufficient funds!" << endl;
+            cout << "Available Balance: $" << fixed << setprecision(2) << balance << endl;
+            return false;
+        }
+        
+        balance -= amount;
+        
+        // Create transaction record
+        string transID = "TXN" + to_string(transactionHistory.size() + 1);
+        Transaction txn(transID, "WITHDRAWAL", amount, balance, "Cash withdrawal");
+        transactionHistory.push_back(txn);
+        
+        cout << "\n[SUCCESS] $" << fixed << setprecision(2) << amount << " withdrawn successfully!" << endl;
+        cout << "New Balance: $" << fixed << setprecision(2) << balance << endl;
+        return true;
+    }
+    
+    bool transferOut(double amount, string toAccount) {
+        if (amount <= 0) {
+            cout << "\n[ERROR] Invalid transfer amount!" << endl;
+            return false;
+        }
+        
+        if (amount > balance) {
+            cout << "\n[ERROR] Insufficient funds for transfer!" << endl;
+            return false;
+        }
+        
+        balance -= amount;
+        
+        // Create transaction record
+        string transID = "TXN" + to_string(transactionHistory.size() + 1);
+        string desc = "Transfer to account " + toAccount;
+        Transaction txn(transID, "TRANSFER_OUT", amount, balance, desc);
+        transactionHistory.push_back(txn);
+        
+        return true;
+    }
+    
+    void transferIn(double amount, string fromAccount) {
+        balance += amount;
+        
+        // Create transaction record
+        string transID = "TXN" + to_string(transactionHistory.size() + 1);
+        string desc = "Transfer from account " + fromAccount;
+        Transaction txn(transID, "TRANSFER_IN", amount, balance, desc);
+        transactionHistory.push_back(txn);
+    }
+    
+    void displayAccountInfo() const {
+        cout << "\n========================================" << endl;
+        cout << "        ACCOUNT INFORMATION" << endl;
+        cout << "========================================" << endl;
+        cout << "Account Number: " << accountNumber << endl;
+        cout << "Account Type: " << accountType << endl;
+        cout << "Current Balance: $" << fixed << setprecision(2) << balance << endl;
+        cout << "Total Transactions: " << transactionHistory.size() << endl;
+        cout << "========================================" << endl;
+    }
+    
+    void displayTransactionHistory(int limit = 10) const {
+        cout << "\n========================================" << endl;
+        cout << "      TRANSACTION HISTORY" << endl;
+        cout << "========================================" << endl;
+        
+        if (transactionHistory.empty()) {
+            cout << "No transactions found." << endl;
+            return;
+        }
+        
+        int start = max(0, (int)transactionHistory.size() - limit);
+        
+        cout << "Showing last " << min(limit, (int)transactionHistory.size()) << " transactions:\n" << endl;
+        
+        for (int i = transactionHistory.size() - 1; i >= start; i--) {
+            cout << "Transaction #" << (i + 1) << ":" << endl;
+            transactionHistory[i].display();
+            cout << "----------------------------------------" << endl;
+        }
+    }
+};
+
+int Account::accountCounter = 0;
+
+// Customer class
+class Customer {
+private:
+    string customerID;
+    string name;
+    string email;
+    string phone;
+    string address;
+    vector<Account*> accounts;
+    static int customerCounter;
+
+public:
+    Customer(string n, string e, string p, string addr) {
+        customerCounter++;
+        customerID = "CUST" + to_string(1000 + customerCounter);
+        name = n;
+        email = e;
+        phone = p;
+        address = addr;
+    }
+    
+    ~Customer() {
+        for (auto account : accounts) {
+            delete account;
+        }
+    }
+    
+    string getCustomerID() const { return customerID; }
+    string getName() const { return name; }
+    
+    void addAccount(Account* account) {
+        accounts.push_back(account);
+        cout << "\n[SUCCESS] Account created successfully!" << endl;
+        cout << "Account Number: " << account->getAccountNumber() << endl;
+        cout << "Account Type: " << account->getAccountType() << endl;
+    }
+    
+    Account* getAccount(string accountNumber) {
+        for (auto account : accounts) {
+            if (account->getAccountNumber() == accountNumber) {
+                return account;
+            }
+        }
+        return nullptr;
+    }
+    
+    void displayCustomerInfo() const {
+        cout << "\n========================================" << endl;
+        cout << "       CUSTOMER INFORMATION" << endl;
+        cout << "========================================" << endl;
+        cout << "Customer ID: " << customerID << endl;
+        cout << "Name: " << name << endl;
+        cout << "Email: " << email << endl;
+        cout << "Phone: " << phone << endl;
+        cout << "Address: " << address << endl;
+        cout << "Number of Accounts: " << accounts.size() << endl;
+        cout << "========================================" << endl;
+    }
+    
+    void displayAllAccounts() const {
+        cout << "\n========================================" << endl;
+        cout << "          YOUR ACCOUNTS" << endl;
+        cout << "========================================" << endl;
+        
+        if (accounts.empty()) {
+            cout << "No accounts found." << endl;
+            return;
+        }
+        
+        for (size_t i = 0; i < accounts.size(); i++) {
+            cout << "\nAccount " << (i + 1) << ":" << endl;
+            cout << "  Account Number: " << accounts[i]->getAccountNumber() << endl;
+            cout << "  Account Type: " << accounts[i]->getAccountType() << endl;
+            cout << "  Balance: $" << fixed << setprecision(2) << accounts[i]->getBalance() << endl;
+        }
+        cout << "========================================" << endl;
+    }
+};
+
+int Customer::customerCounter = 0;
+
+// Banking System class
+class BankingSystem {
+private:
+    vector<Customer*> customers;
+    Customer* currentCustomer;
+
+public:
+    BankingSystem() {
+        currentCustomer = nullptr;
+    }
+    
+    ~BankingSystem() {
+        for (auto customer : customers) {
+            delete customer;
+        }
+    }
+    
+    void registerCustomer() {
+        string name, email, phone, address;
+        
+        cout << "\n========================================" << endl;
+        cout << "       CUSTOMER REGISTRATION" << endl;
+        cout << "========================================" << endl;
+        
+        cin.ignore();
+        cout << "Enter Full Name: ";
+        getline(cin, name);
+        
+        cout << "Enter Email: ";
+        getline(cin, email);
+        
+        cout << "Enter Phone: ";
+        getline(cin, phone);
+        
+        cout << "Enter Address: ";
+        getline(cin, address);
+        
+        Customer* newCustomer = new Customer(name, email, phone, address);
+        customers.push_back(newCustomer);
+        
+        cout << "\n[SUCCESS] Customer registered successfully!" << endl;
+        cout << "Customer ID: " << newCustomer->getCustomerID() << endl;
+    }
+    
+    bool loginCustomer() {
+        string customerID;
+        
+        cout << "\n========================================" << endl;
+        cout << "          CUSTOMER LOGIN" << endl;
+        cout << "========================================" << endl;
+        cout << "Enter Customer ID: ";
+        cin >> customerID;
+        
+        for (auto customer : customers) {
+            if (customer->getCustomerID() == customerID) {
+                currentCustomer = customer;
+                cout << "\n[SUCCESS] Login successful!" << endl;
+                cout << "Welcome, " << customer->getName() << "!" << endl;
+                return true;
+            }
+        }
+        
+        cout << "\n[ERROR] Customer ID not found!" << endl;
+        return false;
+    }
+    
+    void createAccount() {
+        if (!currentCustomer) {
+            cout << "\n[ERROR] Please login first!" << endl;
+            return;
+        }
+        
+        int choice;
+        cout << "\n========================================" << endl;
+        cout << "        CREATE NEW ACCOUNT" << endl;
+        cout << "========================================" << endl;
+        cout << "1. Savings Account" << endl;
+        cout << "2. Checking Account" << endl;
+        cout << "========================================" << endl;
+        cout << "Enter choice: ";
+        cin >> choice;
+        
+        Account* newAccount;
+        if (choice == 1) {
+            newAccount = new Account("SAVINGS");
+        } else if (choice == 2) {
+            newAccount = new Account("CHECKING");
+        } else {
+            cout << "\n[ERROR] Invalid choice!" << endl;
+            return;
+        }
+        
+        currentCustomer->addAccount(newAccount);
+    }
+    
+    void deposit() {
+        if (!currentCustomer) {
+            cout << "\n[ERROR] Please login first!" << endl;
+            return;
+        }
+        
+        string accountNumber;
+        double amount;
+        
+        cout << "\nEnter Account Number: ";
+        cin >> accountNumber;
+        
+        Account* account = currentCustomer->getAccount(accountNumber);
+        if (!account) {
+            cout << "\n[ERROR] Account not found!" << endl;
+            return;
+        }
+        
+        cout << "Enter deposit amount: $";
+        cin >> amount;
+        
+        account->deposit(amount);
+    }
+    
+    void withdraw() {
+        if (!currentCustomer) {
+            cout << "\n[ERROR] Please login first!" << endl;
+            return;
+        }
+        
+        string accountNumber;
+        double amount;
+        
+        cout << "\nEnter Account Number: ";
+        cin >> accountNumber;
+        
+        Account* account = currentCustomer->getAccount(accountNumber);
+        if (!account) {
+            cout << "\n[ERROR] Account not found!" << endl;
+            return;
+        }
+        
+        cout << "Enter withdrawal amount: $";
+        cin >> amount;
+        
+        account->withdraw(amount);
+    }
+    
+    void transfer() {
+        if (!currentCustomer) {
+            cout << "\n[ERROR] Please login first!" << endl;
+            return;
+        }
+        
+        string fromAccount, toAccount;
+        double amount;
+        
+        cout << "\nEnter From Account Number: ";
+        cin >> fromAccount;
+        
+        Account* sourceAccount = currentCustomer->getAccount(fromAccount);
+        if (!sourceAccount) {
+            cout << "\n[ERROR] Source account not found!" << endl;
+            return;
+        }
+        
+        cout << "Enter To Account Number: ";
+        cin >> toAccount;
+        
+        // Find destination account (can be in any customer's account)
+        Account* destAccount = nullptr;
+        for (auto customer : customers) {
+            destAccount = customer->getAccount(toAccount);
+            if (destAccount) break;
+        }
+        
+        if (!destAccount) {
+            cout << "\n[ERROR] Destination account not found!" << endl;
+            return;
+        }
+        
+        cout << "Enter transfer amount: $";
+        cin >> amount;
+        
+        if (sourceAccount->transferOut(amount, toAccount)) {
+            destAccount->transferIn(amount, fromAccount);
+            cout << "\n[SUCCESS] Transfer completed successfully!" << endl;
+            cout << "Transferred: $" << fixed << setprecision(2) << amount << endl;
+            cout << "From: " << fromAccount << endl;
+            cout << "To: " << toAccount << endl;
+        }
+    }
+    
+    void viewAccountInfo() {
+        if (!currentCustomer) {
+            cout << "\n[ERROR] Please login first!" << endl;
+            return;
+        }
+        
+        string accountNumber;
+        cout << "\nEnter Account Number: ";
+        cin >> accountNumber;
+        
+        Account* account = currentCustomer->getAccount(accountNumber);
+        if (!account) {
+            cout << "\n[ERROR] Account not found!" << endl;
+            return;
+        }
+        
+        account->displayAccountInfo();
+    }
+    
+    void viewTransactionHistory() {
+        if (!currentCustomer) {
+            cout << "\n[ERROR] Please login first!" << endl;
+            return;
+        }
+        
+        string accountNumber;
+        int limit;
+        
+        cout << "\nEnter Account Number: ";
+        cin >> accountNumber;
+        
+        Account* account = currentCustomer->getAccount(accountNumber);
+        if (!account) {
+            cout << "\n[ERROR] Account not found!" << endl;
+            return;
+        }
+        
+        cout << "Enter number of transactions to display (default 10): ";
+        cin >> limit;
+        
+        account->displayTransactionHistory(limit);
+    }
+    
+    void customerMenu() {
+        int choice;
+        bool running = true;
+        
+        while (running) {
+            cout << "\n========================================" << endl;
+            cout << "         CUSTOMER MENU" << endl;
+            cout << "========================================" << endl;
+            cout << "1. View Customer Information" << endl;
+            cout << "2. View All Accounts" << endl;
+            cout << "3. Create New Account" << endl;
+            cout << "4. Deposit Money" << endl;
+            cout << "5. Withdraw Money" << endl;
+            cout << "6. Transfer Funds" << endl;
+            cout << "7. View Account Information" << endl;
+            cout << "8. View Transaction History" << endl;
+            cout << "9. Logout" << endl;
+            cout << "========================================" << endl;
+            cout << "Enter choice: ";
+            cin >> choice;
+            
+            switch (choice) {
+                case 1:
+                    currentCustomer->displayCustomerInfo();
+                    break;
+                case 2:
+                    currentCustomer->displayAllAccounts();
+                    break;
+                case 3:
+                    createAccount();
+                    break;
+                case 4:
+                    deposit();
+                    break;
+                case 5:
+                    withdraw();
+                    break;
+                case 6:
+                    transfer();
+                    break;
+                case 7:
+                    viewAccountInfo();
+                    break;
+                case 8:
+                    viewTransactionHistory();
+                    break;
+                case 9:
+                    cout << "\n[INFO] Logging out..." << endl;
+                    currentCustomer = nullptr;
+                    running = false;
+                    break;
+                default:
+                    cout << "\n[ERROR] Invalid choice!" << endl;
+            }
+        }
+    }
+    
+    void run() {
+        int choice;
+        bool running = true;
+        
+        cout << "\n*********************************************" << endl;
+        cout << "     WELCOME TO SECURE BANKING SYSTEM" << endl;
+        cout << "*********************************************" << endl;
+        
+        while (running) {
+            cout << "\n========================================" << endl;
+            cout << "           MAIN MENU" << endl;
+            cout << "========================================" << endl;
+            cout << "1. Register New Customer" << endl;
+            cout << "2. Customer Login" << endl;
+            cout << "3. Exit" << endl;
+            cout << "========================================" << endl;
+            cout << "Enter choice: ";
+            cin >> choice;
+            
+            switch (choice) {
+                case 1:
+                    registerCustomer();
+                    break;
+                case 2:
+                    if (loginCustomer()) {
+                        customerMenu();
+                    }
+                    break;
+                case 3:
+                    cout << "\nThank you for using our banking system!" << endl;
+                    running = false;
+                    break;
+                default:
+                    cout << "\n[ERROR] Invalid choice!" << endl;
+            }
+        }
+    }
+};
+
+int main() {
+    BankingSystem bank;
+    bank.run();
+    return 0;
+}
